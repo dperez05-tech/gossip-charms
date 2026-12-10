@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Gossip — Registro de activación</title>
+<meta name="description" content="Registro de clientes y decoración de tenis Gossip.">
+<meta name="theme-color" content="#952629">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gossip">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body>
+
+<!-- ───────────── Login ───────────── -->
+<section id="view-login" class="view view--login">
+  <div class="login-card">
+    <img src="logo-magenta.png" alt="Gossip" class="login-logo">
+    <p class="login-kicker">Registro de activación</p>
+    <h1 class="login-title">Entra con tu PIN</h1>
+    <form id="pin-form" autocomplete="off">
+      <input id="pin-input" class="pin-input" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" aria-label="PIN de acceso">
+      <p id="pin-error" class="form-error" hidden>PIN incorrecto. Intenta de nuevo.</p>
+      <button class="btn btn--primary btn--block" type="submit">Entrar</button>
+    </form>
+    <p class="login-foot">Datos privados · Solo para el equipo Gossip</p>
+  </div>
+</section>
+
+<!-- ───────────── App ───────────── -->
+<div id="view-app" class="app" hidden>
+
+  <header class="appbar">
+    <img src="logo-pink.png" alt="Gossip" class="appbar-logo">
+    <div class="appbar-right">
+      <span id="sync-chip" class="chip chip--warn" hidden></span>
+      <button id="pin-quit" class="icon-btn" title="Salir" aria-label="Salir">Salir</button>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <!-- Registro -->
+    <section id="tab-registro" class="tab">
+      <div id="step-form">
+        <h2 class="section-title">Nuevo registro</h2>
+        <p class="section-sub">Foto de la factura, nombre, sexo y número de factura.</p>
+
+        <div class="field">
+          <label class="label">Foto de la factura <span class="req">*</span></label>
+          <div id="factura-drop" class="photo-drop">
+            <input id="factura-input" type="file" accept="image/*" capture="environment" hidden>
+            <input id="factura-input-gal" type="file" accept="image/*" hidden>
+            <div class="photo-drop-empty">
+              <span class="camera-glyph" aria-hidden="true">◉</span>
+              <strong>Tomar foto</strong>
+              <button type="button" class="link-btn" id="factura-gal">o elegir de la galería</button>
+            </div>
+            <div class="photo-preview" hidden>
+              <img id="factura-preview" alt="Factura">
+              <div class="photo-preview-actions">
+                <button type="button" class="btn btn--ghost btn--sm" id="factura-retake">Cambiar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="label" for="invoice">Número de factura <span class="req">*</span></label>
+          <input id="invoice" class="input" type="text" inputmode="numeric" placeholder="Ej. 00245" autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label class="label" for="name">Nombre <span class="req">*</span></label>
+          <input id="name" class="input" type="text" placeholder="Nombre de la clienta" autocomplete="off" autocapitalize="words">
+        </div>
+
+        <div class="field">
+          <label class="label">Sexo <span class="req">*</span></label>
+          <div class="segmented" role="group" aria-label="Sexo">
+            <button type="button" class="seg" data-sex="Femenino">Femenino</button>
+            <button type="button" class="seg" data-sex="Masculino">Masculino</button>
+          </div>
+        </div>
+
+        <div id="form-error" class="form-error" hidden></div>
+
+        <button id="save-start" class="btn btn--primary btn--block btn--lg">Guardar y pasar a decoración</button>
+        <button id="save-all" class="btn btn--outline btn--block">Hacer todo de una vez (incluye foto del tenis)</button>
+      </div>
+
+      <!-- Paso 2 opcional: foto del tenis al guardar todo -->
+      <div id="step-shoe" hidden>
+        <h2 class="section-title">Foto del tenis final</h2>
+        <p class="section-sub">Para <strong id="shoe-client">—</strong>. Puedes guardar sin foto y completarla luego.</p>
+        <div id="shoe-drop" class="photo-drop photo-drop--tall">
+          <input id="shoe-input" type="file" accept="image/*" capture="environment" hidden>
+          <div class="photo-drop-empty">
+            <span class="camera-glyph" aria-hidden="true">◉</span>
+            <strong>Tomar foto</strong>
+          </div>
+          <div class="photo-preview" hidden>
+            <img id="shoe-preview" alt="Tenis final">
+            <div class="photo-preview-actions">
+              <button type="button" class="btn btn--ghost btn--sm" id="shoe-retake">Cambiar</button>
+            </div>
+          </div>
+        </div>
+        <button id="save-shoe-confirm" class="btn btn--primary btn--block btn--lg">Guardar registro</button>
+        <button id="save-shoe-cancel" class="btn btn--ghost btn--block">Volver</button>
+      </div>
+
+      <div id="step-success" class="success" hidden>
+        <span class="success-check">✓</span>
+        <h2 class="section-title">Registro guardado</h2>
+        <p class="section-sub" id="success-detail"></p>
+        <button id="success-new" class="btn btn--primary btn--block">Nuevo registro</button>
+        <button id="success-pending" class="btn btn--outline btn--block">Ver en decoración</button>
+      </div>
+    </section>
+
+    <!-- Pendientes -->
+    <section id="tab-pendientes" class="tab" hidden>
+      <h2 class="section-title">En decoración</h2>
+      <p class="section-sub" id="pend-sub">Clientes esperando la foto del tenis final.</p>
+      <div id="pend-list" class="pend-list"></div>
+    </section>
+
+    <!-- Reporte -->
+    <section id="tab-reporte" class="tab" hidden>
+      <div class="report-head">
+        <div>
+          <h2 class="section-title">Reporte</h2>
+          <p class="section-sub">Personas atendidas por día.</p>
+        </div>
+        <input id="report-date" class="input input--date" type="date">
+      </div>
+
+      <div class="kpis">
+        <div class="kpi kpi--main">
+          <span class="kpi-num" id="kpi-total">0</span>
+          <span class="kpi-label">Personas</span>
+        </div>
+        <div class="kpi"><span class="kpi-num" id="kpi-f">0</span><span class="kpi-label">Femenino</span></div>
+        <div class="kpi"><span class="kpi-num" id="kpi-m">0</span><span class="kpi-label">Masculino</span></div>
+        <div class="kpi"><span class="kpi-num" id="kpi-pend">0</span><span class="kpi-label">Sin foto final</span></div>
+      </div>
+
+      <h3 class="sub-title">Últimos 7 días</h3>
+      <div id="week-chart" class="chart"></div>
+
+      <div class="report-actions">
+        <button id="btn-share" class="btn btn--primary">Compartir PDF</button>
+        <button id="btn-csv" class="btn btn--outline">Descargar CSV</button>
+      </div>
+
+      <h3 class="sub-title" id="day-title">Registros del día</h3>
+      <div id="day-list" class="day-list"></div>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <button class="tabbtn is-active" data-tab="registro">
+      <span class="tabbtn-glyph">＋</span><span>Registro</span>
+    </button>
+    <button class="tabbtn" data-tab="pendientes">
+      <span class="tabbtn-glyph">✦</span><span>En decoración</span>
+      <span id="pend-badge" class="badge" hidden>0</span>
+    </button>
+    <button class="tabbtn" data-tab="reporte">
+      <span class="tabbtn-glyph">▤</span><span>Reporte</span>
+    </button>
+  </nav>
+</div>
+
+<!-- Modal tenis -->
+<div id="modal" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <p class="modal-kicker" id="modal-kicker">Tenis final</p>
+        <h3 id="modal-name">—</h3>
+      </div>
+      <button id="modal-close" class="icon-btn icon-btn--dark" aria-label="Cerrar">✕</button>
+    </div>
+    <p class="modal-sub" id="modal-sub"></p>
+    <div id="modal-drop" class="photo-drop photo-drop--tall">
+      <input id="modal-input" type="file" accept="image/*" capture="environment" hidden>
+      <div class="photo-drop-empty">
+        <span class="camera-glyph" aria-hidden="true">◉</span>
+        <strong>Tomar foto del tenis</strong>
+      </div>
+      <div class="photo-preview" hidden>
+        <img id="modal-preview" alt="Tenis final">
+        <div class="photo-preview-actions">
+          <button type="button" class="btn btn--ghost btn--sm" id="modal-retake">Cambiar</button>
+        </div>
+      </div>
+    </div>
+    <button id="modal-save" class="btn btn--primary btn--block btn--lg" disabled>Guardar foto</button>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<!-- Hoja imprimible -->
+<section id="print-sheet" class="print-sheet"></section>
+
+<script src="app.js?v=1"></script>
+</body>
+</html>
