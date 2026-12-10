@@ -2,7 +2,7 @@
    Guarda la app en el teléfono para que abra aunque el centro no tenga señal.
    Las fotos y los registros viajan a Google Sheets por la cola de la app. */
 
-const CACHE = 'gossip-v1';
+const CACHE = 'gossip-v2';
 const SHELL = [
   './',
   'index.html',
@@ -36,10 +36,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // Nunca cachear la API de Google ni las fotos de Drive
-  if (url.hostname.indexOf('script.google.com') > -1 || url.hostname.indexOf('googleusercontent') > -1) {
-    return;
-  }
+  // Solo la propia app: nunca tocar la API (Apps Script / Drive) ni nada externo.
+  if (url.origin !== location.origin) return;
 
   // App shell: primero caché, luego red
   event.respondWith(
