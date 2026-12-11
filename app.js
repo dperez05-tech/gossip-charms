@@ -1061,7 +1061,7 @@ async function buildReportPdf(list, onProgress) {
   doc.text('Cada cliente aparece en su propia página con la foto de la factura y la del producto terminado.', M, y + 4.5);
   y += 13;
 
-  const cols = [M, M + 10, M + 92, M + 128, M + 158];
+  const cols = [M + 3, M + 12, M + 92, M + 128, M + 158];
   const rowH = 7.6;
   const head = () => {
     paintRect(doc, M, y - 5, innerW, rowH, PDF.wine);
