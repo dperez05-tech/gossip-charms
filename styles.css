@@ -622,6 +622,58 @@ button { font: inherit; color: inherit; }
   box-shadow: 0 12px 30px -12px rgba(0,0,0,.5);
 }
 
+/* ── Editar / borrar ─────────────────────── */
+.btn--danger { background: var(--danger); color: #fff; }
+.btn--danger:hover { background: #7E1522; }
+.btn--danger-ghost {
+  background: transparent;
+  border-color: rgba(155, 27, 42, 0.3);
+  color: var(--danger);
+}
+.day-actions { flex-wrap: wrap; }
+.day-actions .btn { flex: 0 0 auto; }
+
+.edit-photo-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+}
+.edit-photo {
+  width: 68px;
+  height: 68px;
+  flex: 0 0 68px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--pink-soft);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.edit-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.edit-photo--empty {
+  display: grid;
+  place-items: center;
+  color: var(--pink-mid);
+  font-size: 11px;
+  text-align: center;
+  line-height: 1.1;
+  padding: 4px;
+}
+.edit-photo-side { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.edit-photo-side .btn { margin-top: 0; }
+.edit-photo-note { font-size: 11.5px; color: var(--ink-soft); }
+
+.modal-card--sm { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.confirm-title {
+  font-family: var(--serif);
+  font-size: 23px;
+  color: var(--wine);
+  margin: 4px 0 0;
+}
+
 /* ── Imprimible ──────────────────────────── */
 .print-sheet { display: none; }
 

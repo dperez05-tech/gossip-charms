@@ -2,12 +2,12 @@
    Guarda la app en el teléfono para que abra aunque el centro no tenga señal.
    Las fotos y los registros viajan a Google Sheets por la cola de la app. */
 
-const CACHE = 'gossip-v2';
+const CACHE = 'gossip-v3';
 const SHELL = [
   './',
   'index.html',
-  'styles.css?v=1',
-  'app.js?v=1',
+  'styles.css?v=2',
+  'app.js?v=2',
   'manifest.json',
   'logo-pink.png',
   'logo-magenta.png',

@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=1">
+<link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
 
@@ -205,11 +205,88 @@
   </div>
 </div>
 
+<!-- Modal editar registro -->
+<div id="edit-modal" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <p class="modal-kicker" id="edit-kicker">Corregir registro</p>
+        <h3 id="edit-title">—</h3>
+      </div>
+      <button id="edit-close" class="icon-btn icon-btn--dark" aria-label="Cerrar">✕</button>
+    </div>
+
+    <div class="field">
+      <label class="label" for="edit-name">Nombre</label>
+      <input id="edit-name" class="input" type="text" autocomplete="off" autocapitalize="words">
+    </div>
+
+    <div class="field">
+      <label class="label" for="edit-invoice">Número de factura</label>
+      <input id="edit-invoice" class="input" type="text" inputmode="numeric" autocomplete="off">
+    </div>
+
+    <div class="field">
+      <label class="label">Sexo</label>
+      <div class="segmented" role="group" aria-label="Sexo">
+        <button type="button" class="seg" data-edit-sex="Femenino">Femenino</button>
+        <button type="button" class="seg" data-edit-sex="Masculino">Masculino</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="label" for="edit-date">Fecha del registro</label>
+      <input id="edit-date" class="input" type="date">
+    </div>
+
+    <div class="field">
+      <label class="label">Foto de la factura</label>
+      <div class="edit-photo-row">
+        <div id="edit-factura-img" class="edit-photo edit-photo--empty" aria-hidden="true"></div>
+        <div class="edit-photo-side">
+          <button type="button" class="btn btn--outline btn--sm" id="edit-factura-btn">Cambiar foto</button>
+          <span class="edit-photo-note" id="edit-factura-note">Se mantiene la actual</span>
+        </div>
+        <input id="edit-factura-input" type="file" accept="image/*" capture="environment" hidden>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="label">Foto del tenis final</label>
+      <div class="edit-photo-row">
+        <div id="edit-tenis-img" class="edit-photo edit-photo--empty" aria-hidden="true"></div>
+        <div class="edit-photo-side">
+          <button type="button" class="btn btn--outline btn--sm" id="edit-tenis-btn">Cambiar foto</button>
+          <button type="button" class="btn btn--danger-ghost btn--sm" id="edit-tenis-remove" hidden>Quitar foto</button>
+          <span class="edit-photo-note" id="edit-tenis-note">Sin foto final</span>
+        </div>
+        <input id="edit-tenis-input" type="file" accept="image/*" capture="environment" hidden>
+      </div>
+    </div>
+
+    <div id="edit-error" class="form-error" hidden></div>
+
+    <button id="edit-save" class="btn btn--primary btn--block btn--lg">Guardar cambios</button>
+    <button id="edit-cancel" class="btn btn--ghost btn--block">Cancelar</button>
+  </div>
+</div>
+
+<!-- Confirmar borrado -->
+<div id="confirm-modal" class="modal" hidden>
+  <div class="modal-card modal-card--sm">
+    <p class="modal-kicker">Borrar registro</p>
+    <h3 class="confirm-title" id="confirm-title">¿Borrar este registro?</h3>
+    <p class="modal-sub" id="confirm-text"></p>
+    <button id="confirm-yes" class="btn btn--danger btn--block btn--lg">Sí, borrar</button>
+    <button id="confirm-no" class="btn btn--ghost btn--block">Cancelar</button>
+  </div>
+</div>
+
 <div id="toast" class="toast" hidden></div>
 
 <!-- Hoja imprimible -->
 <section id="print-sheet" class="print-sheet"></section>
 
-<script src="app.js?v=1"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

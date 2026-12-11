@@ -19,6 +19,8 @@ const state = {
   tab: 'registro',
   form: { sexo: '', facturaFoto: null, tenisFoto: null },
   modalRecord: null,
+  edit: null,           // { record, sexo, facturaFoto, tenisFoto, quitarTenis }
+  deleteTarget: null,
   busy: false
 };
 
@@ -501,6 +503,8 @@ function renderPending() {
           </div>
           <div class="day-actions">
             <button class="btn btn--primary btn--sm" data-shoe="${r.id}">Foto del tenis</button>
+            <button class="btn btn--ghost btn--sm" data-edit="${r.id}">Editar</button>
+            <button class="btn btn--danger-ghost btn--sm" data-del="${r.id}">Borrar</button>
           </div>
         </div>
       </article>`;
@@ -508,6 +512,12 @@ function renderPending() {
 
   list.querySelectorAll('[data-shoe]').forEach((btn) => {
     btn.addEventListener('click', () => openShoeModal(btn.dataset.shoe));
+  });
+  list.querySelectorAll('[data-edit]').forEach((btn) => {
+    btn.addEventListener('click', () => openEditModal(btn.dataset.edit));
+  });
+  list.querySelectorAll('[data-del]').forEach((btn) => {
+    btn.addEventListener('click', () => askDelete(btn.dataset.del));
   });
 }
 
@@ -576,6 +586,232 @@ $('#modal-save').addEventListener('click', async () => {
   }
 });
 
+/* ── Editar registro ────────────────────────────────────── */
+function showEditError(msg) {
+  const el = $('#edit-error');
+  el.textContent = msg;
+  el.hidden = false;
+}
+
+/* Pinta la miniatura y la nota de una de las dos fotos del formulario */
+function paintEditPhoto(kind) {
+  const r = state.edit.record;
+  const isFactura = kind === 'factura';
+  const box = isFactura ? $('#edit-factura-img') : $('#edit-tenis-img');
+  const note = isFactura ? $('#edit-factura-note') : $('#edit-tenis-note');
+  const removeBtn = $('#edit-tenis-remove');
+  const picked = isFactura ? state.edit.facturaFoto : state.edit.tenisFoto;
+
+  let html = '';
+  let label = 'Sin foto';
+
+  if (isFactura) {
+    const src = picked ? picked.preview : (r.localPreview || photoUrl(r.facturaFileId));
+    if (src) html = picked
+      ? `<img src="${src}" alt="Factura">`
+      : photoTag(r.facturaFileId, '', 'Factura', r.localPreview);
+    note.textContent = picked ? 'Foto nueva lista para guardar' : 'Se mantiene la actual';
+  } else {
+    if (state.edit.quitarTenis) {
+      label = 'Sin foto final';
+      note.textContent = 'Se quitará al guardar';
+    } else if (picked) {
+      html = `<img src="${picked.preview}" alt="Tenis final">`;
+      note.textContent = 'Foto nueva lista para guardar';
+    } else if (r.localTenisPreview || r.tenisFileId) {
+      html = photoTag(r.tenisFileId, '', 'Tenis final', r.localTenisPreview);
+      note.textContent = 'Se mantiene la actual';
+    } else {
+      label = 'Sin foto final';
+      note.textContent = 'Sin foto final';
+    }
+    removeBtn.hidden = !(r.localTenisPreview || r.tenisFileId) || state.edit.quitarTenis;
+  }
+
+  box.classList.toggle('edit-photo--empty', !html);
+  box.innerHTML = html || `<span>${label}</span>`;
+}
+
+function openEditModal(id) {
+  const record = state.records.find((r) => r.id === id);
+  if (!record) return;
+  state.edit = { record, sexo: record.sexo, facturaFoto: null, tenisFoto: null, quitarTenis: false };
+
+  $('#edit-kicker').textContent = 'Corregir registro' + (record.id.indexOf('local-') === 0 ? '' : ' · ' + record.id);
+  $('#edit-title').textContent = record.nombre;
+  $('#edit-name').value = record.nombre;
+  $('#edit-invoice').value = record.factura;
+  $('#edit-date').value = record.fecha;
+  $$('[data-edit-sex]').forEach((b) => b.classList.toggle('is-active', b.dataset.editSex === record.sexo));
+  $('#edit-error').hidden = true;
+  paintEditPhoto('factura');
+  paintEditPhoto('tenis');
+  $('#edit-modal').hidden = false;
+}
+
+function closeEditModal() {
+  $('#edit-modal').hidden = true;
+  state.edit = null;
+}
+
+$('#edit-close').addEventListener('click', closeEditModal);
+$('#edit-cancel').addEventListener('click', closeEditModal);
+$('#edit-modal').addEventListener('click', (e) => { if (e.target.id === 'edit-modal') closeEditModal(); });
+
+$$('[data-edit-sex]').forEach((btn) => btn.addEventListener('click', () => {
+  if (!state.edit) return;
+  state.edit.sexo = btn.dataset.editSex;
+  $$('[data-edit-sex]').forEach((b) => b.classList.toggle('is-active', b === btn));
+}));
+
+$('#edit-factura-btn').addEventListener('click', () => $('#edit-factura-input').click());
+$('#edit-tenis-btn').addEventListener('click', () => $('#edit-tenis-input').click());
+
+$('#edit-factura-input').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file || !state.edit) return;
+  try {
+    state.edit.facturaFoto = await compressImage(file);
+    paintEditPhoto('factura');
+  } catch (err) { toast(err.message); } finally { e.target.value = ''; }
+});
+
+$('#edit-tenis-input').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file || !state.edit) return;
+  try {
+    state.edit.tenisFoto = await compressImage(file);
+    state.edit.quitarTenis = false;
+    paintEditPhoto('tenis');
+  } catch (err) { toast(err.message); } finally { e.target.value = ''; }
+});
+
+$('#edit-tenis-remove').addEventListener('click', () => {
+  if (!state.edit) return;
+  state.edit.tenisFoto = null;
+  state.edit.quitarTenis = true;
+  paintEditPhoto('tenis');
+});
+
+$('#edit-save').addEventListener('click', async () => {
+  if (!state.edit) return;
+  const record = state.edit.record;
+  const nombre = $('#edit-name').value.trim();
+  const factura = $('#edit-invoice').value.trim();
+  const sexo = state.edit.sexo;
+  const fecha = $('#edit-date').value || record.fecha;
+
+  $('#edit-error').hidden = true;
+  if (!nombre) return showEditError('Falta el nombre.');
+  if (!factura) return showEditError('Falta el número de factura.');
+  if (!sexo) return showEditError('Selecciona el sexo.');
+
+  const btn = $('#edit-save');
+  btn.disabled = true;
+  btn.textContent = 'Guardando…';
+
+  try {
+    if (record.pending) {
+      /* Aún vive en la cola del teléfono: se corrige ahí mismo */
+      const item = state.queue.find((q) => q.localId === record.id);
+      if (!item) throw new Error('El registro ya no está en la cola.');
+      item.payload.factura = factura;
+      item.payload.nombre = nombre;
+      item.payload.sexo = sexo;
+      item.payload.fecha = fecha;
+      if (state.edit.facturaFoto) {
+        item.payload.facturaFoto = { data: state.edit.facturaFoto.data, mime: state.edit.facturaFoto.mime };
+        record.localPreview = state.edit.facturaFoto.preview;
+      }
+      if (state.edit.tenisFoto) {
+        item.payload.tenisFoto = { data: state.edit.tenisFoto.data, mime: state.edit.tenisFoto.mime };
+        record.localTenisPreview = state.edit.tenisFoto.preview;
+      } else if (state.edit.quitarTenis) {
+        item.payload.tenisFoto = null;
+        record.localTenisPreview = '';
+      }
+      Object.assign(record, {
+        nombre, factura, sexo, fecha,
+        estado: item.payload.tenisFoto ? 'Terminado' : 'En decoración'
+      });
+      save();
+      renderAll();
+      closeEditModal();
+      toast('Cambios guardados en el teléfono. Se subirán con la señal.');
+    } else {
+      const payload = { action: 'update', id: record.id, nombre, factura, sexo, fecha };
+      if (state.edit.facturaFoto) payload.facturaFoto = { data: state.edit.facturaFoto.data, mime: state.edit.facturaFoto.mime };
+      if (state.edit.tenisFoto) payload.tenisFoto = { data: state.edit.tenisFoto.data, mime: state.edit.tenisFoto.mime };
+      else if (state.edit.quitarTenis) payload.quitarTenis = true;
+
+      const res = await api(payload);
+      Object.assign(record, res.record);
+      delete record.localPreview;
+      delete record.localTenisPreview;
+      save();
+      renderAll();
+      closeEditModal();
+      toast('Registro actualizado.');
+    }
+  } catch (err) {
+    showEditError('No se pudo guardar: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Guardar cambios';
+  }
+});
+
+/* ── Borrar registro ────────────────────────────────────── */
+function askDelete(id) {
+  const record = state.records.find((r) => r.id === id);
+  if (!record) return;
+  state.deleteTarget = record;
+  $('#confirm-title').textContent = '¿Borrar el registro de ' + record.nombre + '?';
+  $('#confirm-text').textContent =
+    'Factura ' + record.factura + '. Se quita del reporte y se borran sus fotos. No se puede deshacer.';
+  const btn = $('#confirm-yes');
+  btn.disabled = false;
+  btn.textContent = 'Sí, borrar';
+  $('#confirm-modal').hidden = false;
+}
+
+$('#confirm-no').addEventListener('click', () => {
+  $('#confirm-modal').hidden = true;
+  state.deleteTarget = null;
+});
+$('#confirm-modal').addEventListener('click', (e) => {
+  if (e.target.id === 'confirm-modal') {
+    $('#confirm-modal').hidden = true;
+    state.deleteTarget = null;
+  }
+});
+
+$('#confirm-yes').addEventListener('click', async () => {
+  const record = state.deleteTarget;
+  if (!record) return;
+  const btn = $('#confirm-yes');
+  btn.disabled = true;
+  btn.textContent = 'Borrando…';
+
+  try {
+    if (record.pending) {
+      state.queue = state.queue.filter((q) => q.localId !== record.id);
+    } else {
+      await api({ action: 'delete', id: record.id });
+    }
+    state.records = state.records.filter((r) => r.id !== record.id);
+    save();
+    renderAll();
+    $('#confirm-modal').hidden = true;
+    state.deleteTarget = null;
+    toast('Registro borrado.');
+  } catch (err) {
+    toast('No se pudo borrar: ' + err.message);
+    btn.disabled = false;
+    btn.textContent = 'Sí, borrar';
+  }
+});
+
 /* ── Reporte ────────────────────────────────────────────── */
 $('#report-date').value = state.date;
 $('#report-date').addEventListener('change', (e) => {
@@ -629,13 +865,23 @@ function renderReport() {
           <div class="day-name">${escapeHtml(r.nombre)}</div>
           <div class="day-meta">Factura ${escapeHtml(r.factura)} · ${escapeHtml(r.sexo)} · ${escapeHtml(r.hora)}</div>
           <div class="day-meta">${r.estado === 'Terminado' ? 'Tenis final listo' : 'Pendiente foto final'}</div>
-          ${r.estado !== 'Terminado' ? `<div class="day-actions"><button class="btn btn--outline btn--sm" data-shoe="${r.id}">Agregar tenis</button></div>` : ''}
+          <div class="day-actions">
+            ${r.estado !== 'Terminado' ? `<button class="btn btn--outline btn--sm" data-shoe="${r.id}">Agregar tenis</button>` : ''}
+            <button class="btn btn--ghost btn--sm" data-edit="${r.id}">Editar</button>
+            <button class="btn btn--danger-ghost btn--sm" data-del="${r.id}">Borrar</button>
+          </div>
         </div>
       </article>`;
   }).join('') : '<div class="empty">Aún no hay registros para este día.</div>';
 
   $('#day-list').querySelectorAll('[data-shoe]').forEach((btn) => {
     btn.addEventListener('click', () => openShoeModal(btn.dataset.shoe));
+  });
+  $('#day-list').querySelectorAll('[data-edit]').forEach((btn) => {
+    btn.addEventListener('click', () => openEditModal(btn.dataset.edit));
+  });
+  $('#day-list').querySelectorAll('[data-del]').forEach((btn) => {
+    btn.addEventListener('click', () => askDelete(btn.dataset.del));
   });
 }
 
