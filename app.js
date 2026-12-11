@@ -928,7 +928,7 @@ $('#btn-share').addEventListener('click', async () => {
 
   $('#print-sheet').innerHTML = `
     <div class="print-head">
-      <img src="assets/logo-magenta.png" alt="Gossip">
+      <img src="logo-magenta.png" alt="Gossip">
       <div>
         <strong>Reporte de activación</strong><br>
         ${escapeHtml(fmtDateLong(state.date))}<br>
