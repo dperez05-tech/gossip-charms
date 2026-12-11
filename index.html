@@ -154,8 +154,9 @@
       <div id="week-chart" class="chart"></div>
 
       <div class="report-actions">
-        <button id="btn-share" class="btn btn--primary">Compartir PDF</button>
-        <button id="btn-csv" class="btn btn--outline">Descargar CSV</button>
+        <button id="btn-pdf" class="btn btn--primary">Descargar PDF</button>
+        <button id="btn-share" class="btn btn--outline">Compartir PDF</button>
+        <button id="btn-csv" class="btn btn--ghost">CSV</button>
       </div>
 
       <h3 class="sub-title" id="day-title">Registros del día</h3>
@@ -285,8 +286,7 @@
 <div id="toast" class="toast" hidden></div>
 
 <!-- Hoja imprimible -->
-<section id="print-sheet" class="print-sheet"></section>
-
-<script src="app.js?v=3"></script>
+<script src="jspdf.umd.min.js"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

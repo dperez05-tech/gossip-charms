@@ -904,55 +904,408 @@ $('#btn-csv').addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 });
 
-/* ── Resumen imprimible / PDF ────────────────────────────── */
-$('#btn-share').addEventListener('click', async () => {
-  const list = recordsFor(state.date);
-  if (!list.length) return toast('No hay registros ese día.');
-  const f = list.filter((r) => r.sexo === 'Femenino').length;
-  const m = list.filter((r) => r.sexo === 'Masculino').length;
+/* ── Reporte PDF (datos y fotos de cada cliente) ─────────── */
+const PDF = {
+  wine: [149, 38, 41],
+  pink: [252, 201, 210],
+  cream: [248, 244, 239],
+  ink: [43, 30, 31],
+  muted: [126, 98, 100],
+  line: [226, 214, 213],
+  ok: [39, 116, 84],
+  warn: [170, 108, 20]
+};
+
+const photoCache = new Map();
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('No se pudo cargar la foto'));
+    img.src = src;
+  });
+}
+
+/* Convierte una foto (Drive o local) en JPEG liviano para el PDF. */
+async function imageForPdf(src, maxSide = 1100) {
+  if (!src) return null;
+  if (photoCache.has(src)) return photoCache.get(src);
+  const img = await loadImage(src);
+  let w = img.naturalWidth || img.width;
+  let h = img.naturalHeight || img.height;
+  if (!w || !h) throw new Error('Foto vacía');
+  const scale = Math.min(1, maxSide / Math.max(w, h));
+  w = Math.round(w * scale);
+  h = Math.round(h * scale);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(img, 0, 0, w, h);
+  const out = { data: canvas.toDataURL('image/jpeg', 0.86), w, h };
+  photoCache.set(src, out);
+  return out;
+}
+
+function drivePhotoSrc(fileId) {
+  return 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(fileId) + '=w1200';
+}
+
+async function recordPhotosPdf(r) {
+  const facturaSrc = r.localPreview || (r.facturaFileId ? drivePhotoSrc(r.facturaFileId) : '');
+  const tenisSrc = r.localTenisPreview || (r.tenisFileId ? drivePhotoSrc(r.tenisFileId) : '');
+  const [factura, tenis] = await Promise.all([
+    imageForPdf(facturaSrc).catch(() => null),
+    imageForPdf(tenisSrc).catch(() => null)
+  ]);
+  return { factura, tenis };
+}
+
+function paintRect(doc, x, y, w, h, color) {
+  doc.setFillColor(color[0], color[1], color[2]);
+  doc.rect(x, y, w, h, 'F');
+}
+
+function wrapText(doc, text, x, y, maxW, lineH) {
+  const lines = doc.splitTextToSize(String(text || ''), maxW);
+  lines.forEach((line, i) => doc.text(line, x, y + i * lineH));
+  return y + lines.length * lineH;
+}
+
+async function buildReportPdf(list, onProgress) {
+  if (!window.jspdf || !window.jspdf.jsPDF) throw new Error('Falta la librería del PDF.');
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
+  const W = 210;
+  const M = 16;
+  const innerW = W - M * 2;
+
+  const fem = list.filter((r) => r.sexo === 'Femenino').length;
+  const mas = list.filter((r) => r.sexo === 'Masculino').length;
   const pend = list.filter((r) => r.estado !== 'Terminado').length;
 
-  const rows = list.map((r) => {
-    const facturaSrc = r.localPreview || photoUrl(r.facturaFileId);
-    const tenisSrc = r.localTenisPreview || photoUrl(r.tenisFileId);
-    return `<tr>
-      <td>${escapeHtml(r.hora)}</td>
-      <td>${escapeHtml(r.factura)}</td>
-      <td>${escapeHtml(r.nombre)}</td>
-      <td>${escapeHtml(r.sexo)}</td>
-      <td>${r.estado === 'Terminado' ? 'Listo' : 'Pendiente'}</td>
-      <td>${photoTag(r.facturaFileId, '', '', r.localPreview)}</td>
-      <td>${tenisSrc ? photoTag(r.tenisFileId, '', '', r.localTenisPreview) : '—'}</td>
-    </tr>`;
-  }).join('');
+  /* Logo */
+  try {
+    const img = await loadImage('logo-pink.png');
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    c.getContext('2d').drawImage(img, 0, 0);
+    state.pdfLogo = c.toDataURL('image/png');
+    state.pdfLogoRatio = img.naturalHeight / img.naturalWidth;
+  } catch (e) {
+    state.pdfLogo = null;
+  }
 
-  $('#print-sheet').innerHTML = `
-    <div class="print-head">
-      <img src="logo-magenta.png" alt="Gossip">
-      <div>
-        <strong>Reporte de activación</strong><br>
-        ${escapeHtml(fmtDateLong(state.date))}<br>
-        Generado ${new Date().toLocaleString('es-DO')}
-      </div>
-    </div>
-    <div class="print-kpis">
-      <div class="print-kpi"><b>${list.length}</b><span>Personas</span></div>
-      <div class="print-kpi"><b>${f}</b><span>Femenino</span></div>
-      <div class="print-kpi"><b>${m}</b><span>Masculino</span></div>
-      <div class="print-kpi"><b>${pend}</b><span>Sin foto final</span></div>
-    </div>
-    <table class="print-table">
-      <thead><tr><th>Hora</th><th>Factura</th><th>Nombre</th><th>Sexo</th><th>Estado</th><th>Factura</th><th>Tenis final</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table>`;
+  /* ── Portada ── */
+  paintRect(doc, 0, 0, W, 62, PDF.wine);
+  if (state.pdfLogo) {
+    const lw = 40;
+    doc.addImage(state.pdfLogo, 'PNG', M, 13, lw, lw * (state.pdfLogoRatio || 0.4));
+  }
+  doc.setTextColor(252, 201, 210);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.text('REGISTRO DE ACTIVACIÓN', M, 44);
 
-  // Espera a que carguen las miniaturas antes de abrir el diálogo
-  const imgs = Array.from($('#print-sheet').querySelectorAll('img'));
-  await Promise.all(imgs.map((img) => (img.complete ? null : new Promise((res) => {
-    img.onload = img.onerror = res;
-    setTimeout(res, 6000);
-  }))));
-  window.print();
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(20);
+  doc.text('Reporte del día', M, 52);
+
+  /* Fecha y generado */
+  doc.setTextColor(PDF.ink[0], PDF.ink[1], PDF.ink[2]);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(15);
+  doc.text(fmtDateLong(state.date), M, 76);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(PDF.muted[0], PDF.muted[1], PDF.muted[2]);
+  doc.text('Generado el ' + new Date().toLocaleString('es-DO'), M, 82);
+
+  /* KPIs */
+  const gap = 5;
+  const kw = (innerW - gap * 3) / 4;
+  const kpis = [
+    { n: list.length, label: 'Personas' },
+    { n: fem, label: 'Femenino' },
+    { n: mas, label: 'Masculino' },
+    { n: pend, label: 'Sin foto final' }
+  ];
+  kpis.forEach((k, i) => {
+    const x = M + i * (kw + gap);
+    paintRect(doc, x, 90, kw, 26, PDF.cream);
+    doc.setTextColor(PDF.wine[0], PDF.wine[1], PDF.wine[2]);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(20);
+    doc.text(String(k.n), x + 5, 105);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(PDF.muted[0], PDF.muted[1], PDF.muted[2]);
+    doc.text(k.label, x + 5, 111);
+  });
+
+  /* Índice de clientes */
+  let y = 130;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(PDF.ink[0], PDF.ink[1], PDF.ink[2]);
+  doc.text('Clientes del día', M, y);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(PDF.muted[0], PDF.muted[1], PDF.muted[2]);
+  doc.text('Cada cliente aparece en su propia página con la foto de la factura y la del producto terminado.', M, y + 4.5);
+  y += 13;
+
+  const cols = [M, M + 10, M + 92, M + 128, M + 158];
+  const rowH = 7.6;
+  const head = () => {
+    paintRect(doc, M, y - 5, innerW, rowH, PDF.wine);
+    doc.setTextColor(252, 201, 210);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.text('#', cols[0], y);
+    doc.text('Nombre', cols[1], y);
+    doc.text('Factura', cols[2], y);
+    doc.text('Hora', cols[3], y);
+    doc.text('Estado', cols[4], y);
+    y += rowH;
+  };
+  head();
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  list.forEach((r, i) => {
+    if (y > 272) {
+      doc.addPage();
+      y = 22;
+      head();
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+    }
+    if (i % 2 === 1) paintRect(doc, M, y - 5, innerW, rowH, PDF.cream);
+    doc.setTextColor(PDF.ink[0], PDF.ink[1], PDF.ink[2]);
+    doc.text(String(i + 1), cols[0], y);
+    doc.text(doc.splitTextToSize(r.nombre || '—', 78)[0], cols[1], y);
+    doc.text(String(r.factura || '—'), cols[2], y);
+    doc.text(String(r.hora || ''), cols[3], y);
+    doc.setTextColor(
+      r.estado === 'Terminado' ? PDF.ok[0] : PDF.warn[0],
+      r.estado === 'Terminado' ? PDF.ok[1] : PDF.warn[1],
+      r.estado === 'Terminado' ? PDF.ok[2] : PDF.warn[2]
+    );
+    doc.text(r.estado === 'Terminado' ? 'Terminado' : 'En decoración', cols[4], y);
+    y += rowH;
+  });
+
+  /* ── Una página por cliente ── */
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i];
+    if (onProgress) onProgress(i + 1, list.length);
+    const photos = await recordPhotosPdf(r);
+
+    doc.addPage();
+    const PW = 210;
+    const PH = 297;
+
+    paintRect(doc, 0, 0, PW, 3, PDF.wine);
+
+    // Cabecera: código + estado
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(PDF.wine[0], PDF.wine[1], PDF.wine[2]);
+    doc.text(String(r.id || ''), M, 18);
+
+    const listo = r.estado === 'Terminado';
+    const chipW = 34;
+    const chipX = PW - M - chipW;
+    doc.setFillColor(...(listo ? PDF.ok : PDF.warn));
+    doc.roundedRect(chipX, 12.5, chipW, 7.5, 3.5, 3.5, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(8);
+    doc.text(listo ? 'TERMINADO' : 'EN DECORACIÓN', chipX + chipW / 2, 17.4, { align: 'center' });
+
+    // Nombre
+    doc.setTextColor(PDF.ink[0], PDF.ink[1], PDF.ink[2]);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(19);
+    const nameEnd = wrapText(doc, r.nombre || 'Sin nombre', M, 32, innerW - 4, 8);
+
+    // Datos
+    const infoY = Math.max(nameEnd + 6, 42);
+    const items = [
+      { label: 'No. FACTURA', value: r.factura || '—' },
+      { label: 'SEXO', value: r.sexo || '—' },
+      { label: 'FECHA', value: r.fecha || '—' },
+      { label: 'HORA', value: r.hora || '—' }
+    ];
+    const half = innerW / 2;
+    items.forEach((it, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const x = M + col * half;
+      const yy = infoY + row * 17;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(PDF.muted[0], PDF.muted[1], PDF.muted[2]);
+      doc.text(it.label, x, yy);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(12);
+      doc.setTextColor(PDF.ink[0], PDF.ink[1], PDF.ink[2]);
+      doc.text(String(it.value), x, yy + 6.5);
+      doc.setDrawColor(PDF.line[0], PDF.line[1], PDF.line[2]);
+      doc.setLineWidth(0.2);
+      doc.line(x, yy + 9.5, x + half - 8, yy + 9.5);
+    });
+
+    /* Fotos */
+    const boxTop = infoY + 44;
+    const boxGap = 6;
+    const boxW = (innerW - boxGap) / 2;
+    const boxH = PH - boxTop - 24;
+
+    const drawBox = (x, label, photo, emptyText) => {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(PDF.wine[0], PDF.wine[1], PDF.wine[2]);
+      doc.text(label, x, boxTop - 3);
+
+      paintRect(doc, x, boxTop, boxW, boxH, PDF.cream);
+
+      if (photo) {
+        const pad = 3;
+        const maxW = boxW - pad * 2;
+        const maxH = boxH - pad * 2;
+        const ratio = Math.min(maxW / photo.w, maxH / photo.h);
+        const iw = photo.w * ratio;
+        const ih = photo.h * ratio;
+        doc.addImage(photo.data, 'JPEG', x + (boxW - iw) / 2, boxTop + (boxH - ih) / 2, iw, ih, undefined, 'FAST');
+        doc.setDrawColor(PDF.line[0], PDF.line[1], PDF.line[2]);
+        doc.setLineWidth(0.3);
+        doc.rect(x + (boxW - iw) / 2, boxTop + (boxH - ih) / 2, iw, ih);
+      } else {
+        doc.setDrawColor(200, 186, 185);
+        doc.setLineWidth(0.4);
+        doc.setLineDashPattern([2, 1.6], 0);
+        doc.rect(x + 4, boxTop + 4, boxW - 8, boxH - 8);
+        doc.setLineDashPattern([], 0);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.setTextColor(PDF.muted[0], PDF.muted[1], PDF.muted[2]);
+        const lines = String(emptyText).split('\n');
+        lines.forEach((line, li) => {
+          doc.text(line, x + boxW / 2, boxTop + boxH / 2 + (li - (lines.length - 1) / 2) * 5, { align: 'center' });
+        });
+      }
+    };
+
+    drawBox(M, 'FOTO FACTURA', photos.factura, 'Foto de factura no disponible');
+    drawBox(M + boxW + boxGap, 'PRODUCTO TERMINADO', photos.tenis, 'Pendiente:\nfoto del producto terminado');
+
+    if (!photos.factura) {
+      // aviso discreto si Drive no respondió
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7);
+      doc.setTextColor(PDF.muted[0], PDF.muted[1], PDF.muted[2]);
+      doc.text('Si la foto no aparece, revisa la conexión e intenta de nuevo.', M, PH - 17);
+    }
+  }
+
+  /* Pie de página en todas las hojas */
+  const pages = doc.getNumberOfPages();
+  for (let p = 1; p <= pages; p++) {
+    doc.setPage(p);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(PDF.muted[0], PDF.muted[1], PDF.muted[2]);
+    doc.text('Gossip · Registro de activación', M, 288);
+    doc.text('Página ' + p + ' de ' + pages, W - M, 288, { align: 'right' });
+  }
+
+  return doc.output('blob');
+}
+
+function pdfFileName() {
+  return 'Gossip_Reporte_' + state.date + '.pdf';
+}
+
+let pdfBusy = false;
+
+async function makePdf() {
+  const list = recordsFor(state.date);
+  if (!list.length) {
+    toast('No hay registros ese día.');
+    return null;
+  }
+  if (pdfBusy) return null;
+  pdfBusy = true;
+  const btnPdf = $('#btn-pdf');
+  const btnShare = $('#btn-share');
+  [btnPdf, btnShare].forEach((b) => { if (b) b.disabled = true; });
+
+  try {
+    if (state.queue.length) {
+      toast('Subiendo registros pendientes…');
+      await flushQueue();
+    }
+    toast('Preparando PDF…');
+    const blob = await buildReportPdf(recordsFor(state.date), (n, total) => {
+      toast('Foto ' + n + ' de ' + total + '…');
+    });
+    if (!blob) {
+      toast('El reporte salió vacío.');
+      return null;
+    }
+    return blob;
+  } catch (err) {
+    toast(err.message || 'No se pudo generar el PDF.');
+    return null;
+  } finally {
+    pdfBusy = false;
+    [btnPdf, btnShare].forEach((b) => { if (b) b.disabled = false; });
+  }
+}
+
+$('#btn-pdf').addEventListener('click', async () => {
+  const blob = await makePdf();
+  if (!blob) return;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = pdfFileName();
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  toast('PDF listo: ' + pdfFileName());
+});
+
+$('#btn-share').addEventListener('click', async () => {
+  const blob = await makePdf();
+  if (!blob) return;
+  const file = new File([blob], pdfFileName(), { type: 'application/pdf' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Reporte Gossip', text: 'Reporte de activación Gossip' });
+      return;
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = pdfFileName();
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  toast('Tu navegador no comparte archivos: descargamos el PDF.');
 });
 
 /* ── Render general ─────────────────────────────────────── */
